@@ -1,0 +1,58 @@
+{
+  "name": "sinwan-i18n",
+  "version": "1.0.0",
+  "description": "Reactive translations for Sinwan — JSON catalogs, ICU plural and select, Intl formatting and RTL.",
+  "author": "Mohammed Ben Cheikh",
+  "license": "MIT",
+  "bugs": "https://github.com/sinwanjs/sinwan-i18n/issues",
+  "homepage": "https://sinwanjs.com",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/sinwanjs/sinwan-i18n.git"
+  },
+  "type": "module",
+  "main": "./dist/index.js",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "development": "./src/index.ts"
+    },
+    "./format": {
+      "types": "./dist/format/index.d.ts",
+      "import": "./dist/format/index.js",
+      "development": "./src/format/index.ts"
+    }
+  },
+  "keywords": [
+    "sinwan",
+    "i18n",
+    "l10n",
+    "translation",
+    "icu",
+    "plural",
+    "intl",
+    "rtl"
+  ],
+  "files": [
+    "dist",
+    "src"
+  ],
+  "scripts": {
+    "build": "bun run build.ts",
+    "test": "bun test --coverage ./__tests__",
+    "typecheck": "bunx tsc -p tsconfig.json",
+    "prepublishOnly": "bun run typecheck && bun run test && bun run build"
+  },
+  "peerDependencies": {
+    "sinwan": ">=2.0.0 <3.0.0",
+    "typescript": ">=5.0.0 <8.0.0"
+  },
+  "devDependencies": {
+    "@types/bun": "latest",
+    "happy-dom": "^20.14.5",
+    "sinwan-compiler": "file:../sinwan-compiler"
+  }
+}
