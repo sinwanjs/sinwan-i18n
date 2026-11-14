@@ -182,14 +182,17 @@ describe("syncDocument", () => {
 
   it("uses <html> by default", () => {
     const html = { lang: "", dir: "" };
-    const previous = globalThis.document;
-    Object.defineProperty(globalThis, "document", { value: { documentElement: html }, configurable: true });
+    // Restore the exact original property afterwards (or remove it): a redefined
+    // `document` defaults to read-only and would break DOM setup in later test files.
+    const original = Object.getOwnPropertyDescriptor(globalThis, "document");
+    Object.defineProperty(globalThis, "document", { value: { documentElement: html }, configurable: true, writable: true });
     try {
       const { i18n } = setup();
       syncDocument(i18n)();
       expect(html).toEqual({ lang: "fr", dir: "ltr" });
     } finally {
-      Object.defineProperty(globalThis, "document", { value: previous, configurable: true });
+      if (original) Object.defineProperty(globalThis, "document", original);
+      else Reflect.deleteProperty(globalThis, "document");
     }
   });
 });
