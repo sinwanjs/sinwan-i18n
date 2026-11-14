@@ -7,7 +7,7 @@
       "devDependencies": {
         "@types/bun": "latest",
         "happy-dom": "^20.14.5",
-        "sinwan-compiler": "file:../sinwan-compiler",
+        "sinwan-compiler": ">=1.2.0 <2.0.0",
       },
       "peerDependencies": {
         "sinwan": ">=2.0.0 <3.0.0",
@@ -122,7 +122,7 @@
 
     "sinwan": ["sinwan@2.3.1", "", { "dependencies": { "csstype": "^3.2.3" }, "peerDependencies": { "typescript": ">=5.0.0 <8.0.0" } }, "sha512-BL2WUboHgOdLrRqBd9mydUuV2sV1Fal2qCMsq3q6zwgi1ej52ysDVm1JUbDJ74W3CojaHKTorkbzbM5WmHvRiQ=="],
 
-    "sinwan-compiler": ["sinwan-compiler@file:../sinwan-compiler", { "dependencies": { "esrap": "^2.3.7", "oxc-parser": "^0.150.0" }, "devDependencies": { "@oxc-project/types": "^0.150.0", "@types/bun": "latest" }, "peerDependencies": { "typescript": ">=5.0.0 <8.0.0" }, "bin": { "sinwan": "./dist/cli.js" } }],
+    "sinwan-compiler": ["sinwan-compiler@1.2.0", "", { "dependencies": { "esrap": "^2.3.7", "oxc-parser": "^0.150.0" }, "peerDependencies": { "typescript": ">=5.0.0 <8.0.0" }, "bin": { "sinwan": "dist/cli.js" } }, "sha512-TdGDJvTUpfOFeTqrhmGfPbD5qmmLkECmFCBqrwrxHmCNsGQ4AHTwegSZTOmI2B+wF5vrn+3J1YnLwLL88fGu7A=="],
 
     "typescript": ["typescript@7.0.2", "", { "optionalDependencies": { "@typescript/typescript-aix-ppc64": "7.0.2", "@typescript/typescript-darwin-arm64": "7.0.2", "@typescript/typescript-darwin-x64": "7.0.2", "@typescript/typescript-freebsd-arm64": "7.0.2", "@typescript/typescript-freebsd-x64": "7.0.2", "@typescript/typescript-linux-arm": "7.0.2", "@typescript/typescript-linux-arm64": "7.0.2", "@typescript/typescript-linux-loong64": "7.0.2", "@typescript/typescript-linux-mips64el": "7.0.2", "@typescript/typescript-linux-ppc64": "7.0.2", "@typescript/typescript-linux-riscv64": "7.0.2", "@typescript/typescript-linux-s390x": "7.0.2", "@typescript/typescript-linux-x64": "7.0.2", "@typescript/typescript-netbsd-arm64": "7.0.2", "@typescript/typescript-netbsd-x64": "7.0.2", "@typescript/typescript-openbsd-arm64": "7.0.2", "@typescript/typescript-openbsd-x64": "7.0.2", "@typescript/typescript-sunos-x64": "7.0.2", "@typescript/typescript-win32-arm64": "7.0.2", "@typescript/typescript-win32-x64": "7.0.2" }, "bin": { "tsc": "bin/tsc" } }, "sha512-8FYau96o3NKOhbjKi/qNvG/W5jhzxkbdm5sj9AbZ/5T5sWqn3hJgLfGx27sRKZWTvyzCP8dLRBTf5tBTSRVUNA=="],
 
