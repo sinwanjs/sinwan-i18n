@@ -1,0 +1,56 @@
+# sinwan-i18n — format/message
+
+> Source: src/format/message.ts · Import: sinwan-i18n/format (also sinwan-i18n) · Types: dist/format/message.d.ts
+
+## Purpose
+
+`formatMessage` fills a catalog message with values: a small ICU MessageFormat subset that covers app catalogs (values, plurals in every language including Arabic's six forms, selects, ICU quoting) without a runtime dependency. `t()` uses it; servers can use it directly.
+
+## API
+
+### `formatMessage(source, params = {}, locale = "en", options?: FormatMessageOptions): string`
+
+Syntax:
+
+| Form | Meaning |
+| --- | --- |
+| `{name}` | A value. Numbers use the locale's digits and separators; strings as given. |
+| `{count, plural, =0 {…} one {…} few {…} other {…}}` | `Intl.PluralRules` categories (`zero`, `one`, `two`, `few`, `many`, `other`) and exact `=N`; `#` inside is the count, formatted. A string count is converted with `Number()`. |
+| `{kind, select, owner {…} other {…}}` | A branch per value. |
+| `''` / `'{'`, `'}'`, `'#'` (in a plural) | ICU quoting: one apostrophe / literal braces and pound. A lone apostrophe (French `l'article`) stays an apostrophe. |
+
+Every `plural`/`select` needs an `other` branch. Names and selectors are letters, digits and `_`.
+
+Errors never throw: a malformed message is returned as written and reported as a `MessageSyntaxError` (`source`, `index`); a missing value stays `{name}` (or picks `other`) and a non-numeric plural count picks `other`, reported as a `MessageValueError` (`argument`, `source`). Both go to `options.onError` (`FormatMessageOptions`).
+
+Types: `MessageValue` (`string | number`), `MessageParams` (`Readonly<Record<string, MessageValue>>`), `FormatMessageOptions` (`{ onError? }`), `MessageSyntaxError`, `MessageValueError`.
+
+## How it works
+
+A message without `{`, `}` or `'` is returned at once. Others are parsed once into parts (cached by source text) and rendered with cached `Intl.PluralRules`/`Intl.NumberFormat` (llms.intl.txt).
+
+## Examples
+
+```ts
+// any environment (Bun, Node, a server)
+import { formatMessage, MessageSyntaxError } from "sinwan-i18n/format";
+
+const items = "{n, plural, =0 {Your cart is empty} one {# item} other {# items}}";
+console.log(formatMessage(items, { n: 0 }), "|", formatMessage(items, { n: 1250 }, "en")); // Your cart is empty | 1,250 items
+console.log(formatMessage("{role, select, owner {Owner} other {Staff}} of {shop}", { role: "owner", shop: "Café" })); // Owner of Café
+console.log(formatMessage("L'article '{'brut'}' coûte {price}", { price: 12.5 }, "fr")); // L'article {brut} coûte 12,5
+
+const errors: Error[] = [];
+console.log(formatMessage("Hi {name", {}, "en", { onError: (e) => errors.push(e) }), errors[0] instanceof MessageSyntaxError); // Hi {name true
+```
+
+## Pitfalls
+
+- **Not supported** (reported as syntax errors, the message is shown as written): `{n, number}`, `{d, date}`/`{t, time}`, `{n, selectordinal, …}`, `offset:` in plurals, selectors with `-`. Format numbers and dates first (`i18n.n`, `i18n.date`) and pass strings; write ordinals as `=1`, `=2` branches or separate keys.
+- Values are inserted as text (JSX escapes them); there is no rich-text markup.
+- `#` is only special inside a plural; elsewhere it is a character.
+
+## Related
+
+- llms.formatters.txt — values to pass as strings
+- ../llms.i18n.txt — `t()`, which calls this with the current locale

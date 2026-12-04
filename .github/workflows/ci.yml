@@ -33,6 +33,9 @@ jobs:
       - name: Typecheck
         run: bun run typecheck
 
+      - name: Agent docs
+        run: bun run check:agents
+
   # ─── Test + Coverage ───────────────────────────────────────
   # Includes the compiled-JSX test (real sinwan-compiler + renderer in happy-dom).
   test:

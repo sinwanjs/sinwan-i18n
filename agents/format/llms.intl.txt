@@ -1,0 +1,39 @@
+# sinwan-i18n — format/intl
+
+> Source: src/format/intl.ts · Import: internal (used by message.ts and formatters.ts) · Types: dist/format/intl.d.ts
+
+## Purpose
+
+Building an `Intl` object is costly; every message and value formatted in a locale reuses a few. These getters cache them by locale and options.
+
+## API
+
+All internal (not exported from the entries).
+
+- `getPluralRules(locale)`, `getNumberFormat(locale, options?)`, `getDateFormat(locale, options?)`, `getRelativeFormat(locale, options?)`, `getListFormat(locale, options?)` — the cached object for that locale and options (key: the locale plus `JSON.stringify(options)`).
+
+## How it works
+
+One `Map` per kind of object, never cleared. The options of a call site are usually constants, so the caches stay small.
+
+## Examples
+
+```ts
+// any environment (Bun): the effect of the cache, through the public API
+import { createFormatters, formatMessage } from "sinwan-i18n/format";
+
+const started = performance.now();
+for (let i = 0; i < 20_000; i++) {
+  formatMessage("{n, plural, one {# day} other {# days}}", { n: i }, "fr");
+  createFormatters("fr").money(i, "EUR");
+}
+console.log(performance.now() - started < 2000); // true
+```
+
+## Pitfalls
+
+- Options built per call with varying values (for example a new `maximumFractionDigits` each time) add a cache entry each: keep options to a few constants.
+
+## Related
+
+- llms.message.txt, llms.formatters.txt

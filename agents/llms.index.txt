@@ -1,0 +1,35 @@
+# sinwan-i18n — index
+
+> Source: src/index.ts · Import: sinwan-i18n · Types: dist/index.d.ts
+
+## Purpose
+
+The main entry: the reactive layer and everything from `sinwan-i18n/format`.
+
+## API
+
+| Export | Doc |
+| --- | --- |
+| `createI18n`, `detectLocale`, `syncDocument`, types `Direction`, `DotPaths`, `I18n`, `I18nOptions`, `KeysOf` | llms.i18n.txt |
+| everything of `sinwan-i18n/format` (`formatMessage`, `createFormatters`, `flattenMessages`, …) | format/llms.index.txt |
+
+## How it works
+
+One ESM entry that keeps `sinwan/reactivity` external (peer `sinwan >=2.0.0 <3.0.0`): the instance's signals belong to the app's Sinwan runtime.
+
+## Examples
+
+```ts
+// any environment (Bun)
+import * as i18n from "sinwan-i18n";
+
+console.log(Object.keys(i18n).sort().join(" ")); // MessageSyntaxError MessageValueError createFormatters createI18n detectLocale flattenMessages formatMessage syncDocument
+```
+
+## Pitfalls
+
+- Install one copy of `sinwan`: a second copy gives the instance signals the app's effects do not see.
+
+## Related
+
+- llms.txt — the rules and the index of every doc

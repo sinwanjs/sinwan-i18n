@@ -16,6 +16,11 @@ async function emitDeclarations(): Promise<void> {
   await $`bunx tsc -p tsconfig.build.json`.cwd(ROOT);
 }
 
+async function writeAgentPointers(): Promise<void> {
+  console.log("Writing agent doc pointers");
+  await $`bun run scripts/write-agent-pointers.ts`.cwd(ROOT);
+}
+
 async function assertOutputs(): Promise<void> {
   const main = await Bun.file(`${DIST}/index.js`).text();
   if (main.includes("pendingEffects")) {
@@ -52,6 +57,7 @@ async function buildBundle(): Promise<void> {
 async function main(): Promise<void> {
   await cleanDist();
   await emitDeclarations();
+  await writeAgentPointers();
   await buildBundle();
   console.log("Build complete -> dist/");
 }

@@ -7,7 +7,7 @@
 import { batch, computed, effect, signal, type CleanupFn, type Computed } from "sinwan/reactivity";
 
 import { flattenMessages, type Messages } from "./format/catalog.ts";
-import { createFormatters, type DateInput } from "./format/formatters.ts";
+import { createFormatters, toValidDate, type DateInput } from "./format/formatters.ts";
 import { formatMessage, type MessageParams } from "./format/message.ts";
 
 export type Direction = "ltr" | "rtl";
@@ -40,7 +40,7 @@ export interface I18nOptions<L extends string, M extends object> {
   reference?: M;
   /** A key not found in the current locale's catalog (`t` then uses the fallback, the reference, or the key). */
   onMissing?: (key: string, locale: L) => void;
-  /** A malformed message or a missing value (see `formatMessage`). */
+  /** A malformed message or a missing value (see `formatMessage`), or an invalid date given to a date formatter. */
   onError?: (error: Error) => void;
 }
 
@@ -90,6 +90,10 @@ export function createI18n<const L extends string, const M extends object = Reco
   const intlLocale = computed(() => options.intl?.[current.value] ?? current.value);
   const loading = computed(() => pending.value > 0);
   const format = () => createFormatters(intlLocale.value);
+  /** An invalid date formats as `""`; report it like a bad message value. */
+  const checkDate = (value: DateInput): void => {
+    if (toValidDate(value) === null) options.onError?.(new RangeError(`Invalid date: ${String(value)}`));
+  };
 
   const loadCatalog = (target: L): Promise<Map<string, string>> => {
     let request = inflight.get(target);
@@ -149,40 +153,53 @@ export function createI18n<const L extends string, const M extends object = Reco
     t,
     n: (value, numberOptions) => format().number(value, numberOptions),
     money: (minor, currency, numberOptions) => format().money(minor, currency, numberOptions),
-    date: (value, dateOptions) => format().date(value, dateOptions),
-    time: (value, dateOptions) => format().time(value, dateOptions),
-    dateTime: (value, dateOptions) => format().dateTime(value, dateOptions),
-    relative: (value, now) => format().relative(value, now),
+    date: (value, dateOptions) => (checkDate(value), format().date(value, dateOptions)),
+    time: (value, dateOptions) => (checkDate(value), format().time(value, dateOptions)),
+    dateTime: (value, dateOptions) => (checkDate(value), format().dateTime(value, dateOptions)),
+    relative: (value, now) => (checkDate(value), format().relative(value, now)),
     list: (items, listOptions) => format().list(items, listOptions),
   };
 }
 
 /**
- * The first candidate the app supports, by exact tag then by language
- * (`fr-FR` → `fr`), else the fallback. Pass candidates in priority order:
- * the stored choice, the account's language, then `navigator.languages`.
+ * The first candidate the app supports, else the fallback. Each candidate
+ * (case-insensitive, `_` read as `-`) matches by exact tag, then by its
+ * language (`fr-FR` → `fr`), then by a regional locale of that language
+ * (`pt` or `pt-PT` → `pt-BR`). Pass candidates in priority order: the stored
+ * choice, the account's language, then `navigator.languages`.
  */
 export function detectLocale<L extends string>(
   i18n: Pick<I18n<L, string>, "locales" | "fallback">,
   candidates: Iterable<string | null | undefined>,
 ): L {
   const byLower = new Map(i18n.locales.map((locale) => [locale.toLowerCase(), locale]));
+  const languageOf = (tag: string) => tag.toLowerCase().split("-")[0];
   for (const candidate of candidates) {
     if (!candidate) continue;
-    const lower = candidate.toLowerCase().replace("_", "-");
-    const match = byLower.get(lower) ?? byLower.get(lower.split("-")[0]);
+    const lower = candidate.toLowerCase().replaceAll("_", "-");
+    const language = languageOf(lower);
+    const match =
+      byLower.get(lower) ??
+      byLower.get(language) ??
+      i18n.locales.find((locale) => languageOf(locale) === language);
     if (match) return match;
   }
   return i18n.fallback;
 }
 
-/** Keeps `lang` and `dir` of `target` (default `<html>`) on the current locale. Returns the stop function. */
+/**
+ * Keeps `lang` and `dir` of `target` (default `<html>`) on the current locale.
+ * Returns the stop function. Without a target and without a `document` (a
+ * server render of shared code) it does nothing.
+ */
 export function syncDocument(
   i18n: Pick<I18n<string, string>, "locale" | "dir">,
-  target: { lang: string; dir: string } = document.documentElement,
+  target?: { lang: string; dir: string },
 ): CleanupFn {
+  const element = target ?? (typeof document === "undefined" ? null : document.documentElement);
+  if (!element) return () => {};
   return effect(() => {
-    target.lang = i18n.locale.value;
-    target.dir = i18n.dir.value;
+    element.lang = i18n.locale.value;
+    element.dir = i18n.dir.value;
   });
 }

@@ -1,0 +1,38 @@
+# sinwan-i18n — format/index
+
+> Source: src/format/index.ts · Import: sinwan-i18n/format · Types: dist/format/index.d.ts
+
+## Purpose
+
+The pure entry, `sinwan-i18n/format`: message and value formatting with no dependency on Sinwan or the DOM, for servers, workers, emails and PDFs. The main entry `sinwan-i18n` re-exports all of it.
+
+## API
+
+| Export | Doc |
+| --- | --- |
+| `formatMessage`, `MessageSyntaxError`, `MessageValueError`, types `FormatMessageOptions`, `MessageParams`, `MessageValue` | llms.message.txt |
+| `createFormatters`, types `DateInput`, `Formatters` | llms.formatters.txt |
+| `flattenMessages`, type `Messages` | llms.catalog.txt |
+
+## How it works
+
+A separate bundle entry (`dist/format/index.js`); the build checks that it (and the chunks it shares with the main entry) imports nothing from Sinwan.
+
+## Examples
+
+```ts
+// a server (no Sinwan runtime needed): render a notification in the user's language
+import { createFormatters, flattenMessages, formatMessage } from "sinwan-i18n/format";
+
+const fr = flattenMessages({ orders: { ready: "Commande {id} prête : {total}" } });
+const money = createFormatters("fr-MA").money(45000, "MAD");
+console.log(formatMessage(fr.get("orders.ready")!, { id: "A-12", total: money }, "fr-MA").startsWith("Commande A-12 prête : 450,00")); // true
+```
+
+## Pitfalls
+
+- Pick the locale per call (the request's or the user's): there is no current locale here.
+
+## Related
+
+- ../llms.i18n.txt — the reactive layer for apps

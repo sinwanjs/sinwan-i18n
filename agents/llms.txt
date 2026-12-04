@@ -1,0 +1,30 @@
+# sinwan-i18n
+
+> Reactive translations for Sinwan: JSON catalogs loaded per locale, an ICU subset (`{name}`, `plural` in every language, `select`), `Intl` formatting (numbers, money in minor units, dates, relative times, lists) and text direction. `t()` and the formatters re-run in JSX when the locale changes. The pure layer is published alone as `sinwan-i18n/format` for servers. Read "Rules" before writing translation code.
+
+These files describe the `sinwan-i18n` package for coding agents. Each file under `agents/` documents one source file (`agents/llms.<name>.txt` ↔ `src/<name>.ts`, `agents/format/…` ↔ `src/format/…`), and every `dist/**/*.d.ts` names its doc in its first line. Sinwan itself is documented in `node_modules/sinwan/agents/llms.txt`.
+
+## Rules
+
+- **One instance in its own module**: `export const i18n = createI18n({ locales, fallback, load, reference, rtl, intl })` and `export const { t } = i18n`. The compiler (sinwan-compiler, through bun-plugin-sinwan / vite-plugin-sinwan) knows such imports, so `{t("key")}`, `title={t("key")}` and `{i18n.money(total, "MAD")}` update when the locale changes. [i18n](llms.i18n.txt)
+- **Load before rendering**: `await i18n.setLocale(detectLocale(i18n, [stored, account, ...navigator.languages]))` before `mount`/`hydrate`; `setLocale` rejects when a catalog fails (catch it). [i18n](llms.i18n.txt)
+- **Call `t()` where it is shown**: in JSX or a `computed`, not in a `const` in the component body (a snapshot, SW110). [i18n](llms.i18n.txt)
+- **Type the keys with `reference`** (the bundled English catalog): `t("cart.itemz")` fails typecheck. [i18n](llms.i18n.txt)
+- **Messages**: `{name}`, `{n, plural, =0 {…} one {# item} other {# items}}`, `{role, select, owner {…} other {…}}`, `''` for an apostrophe next to braces. No `{n, number}`/`{d, date}`: format values with `i18n.n`/`i18n.date` and pass strings. [format/message](format/llms.message.txt)
+- **Money is in minor units**: `i18n.money(123450, "MAD")` is 1,234.50. [format/formatters](format/llms.formatters.txt)
+- **Right to left**: list RTL locales in `rtl`, call `syncDocument(i18n)` once for `<html lang dir>` (a no-op without a DOM), read `i18n.dir.value` where layout needs it. [i18n](llms.i18n.txt)
+- **Servers**: a module-level instance is one locale for every request; for per-request output use `sinwan-i18n/format` with the request's locale. [format/index](format/llms.index.txt)
+- **Changes in sinwan-i18n 1.1.0**: each Pitfalls section ends with what behaved differently before ("Before 1.1.0").
+
+## Reactive layer (`sinwan-i18n`)
+
+- [index](llms.index.txt): every export and its doc
+- [i18n](llms.i18n.txt): `createI18n`, `I18n`, `detectLocale`, `syncDocument`, `DotPaths`, `KeysOf`
+
+## Pure layer (`sinwan-i18n/format`)
+
+- [format/index](format/llms.index.txt): the entry
+- [format/message](format/llms.message.txt): `formatMessage`, the ICU subset, `MessageSyntaxError`, `MessageValueError`
+- [format/formatters](format/llms.formatters.txt): `createFormatters`, `money`, `relative`
+- [format/catalog](format/llms.catalog.txt): `flattenMessages`, `Messages`
+- [format/intl](format/llms.intl.txt): the `Intl` caches (internal)

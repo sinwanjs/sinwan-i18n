@@ -1,0 +1,35 @@
+# sinwan-i18n — format/catalog
+
+> Source: src/format/catalog.ts · Import: sinwan-i18n/format (also sinwan-i18n) · Types: dist/format/catalog.d.ts
+
+## Purpose
+
+Catalogs are written as nested JSON grouped by area; lookups use dotted keys. `flattenMessages` turns one into the other.
+
+## API
+
+- `type Messages = { readonly [key: string]: string | Messages }` — a catalog as written.
+- `flattenMessages(messages: unknown): Map<string, string>` — every string by its dotted path (`{ sales: { title: "…" } }` → `"sales.title"`). Numbers, arrays and `null` are skipped; a top-level string is ignored.
+
+## How it works
+
+A recursive walk over plain objects; `createI18n` flattens each loaded catalog and the reference once.
+
+## Examples
+
+```ts
+// any environment (Bun)
+import { flattenMessages } from "sinwan-i18n/format";
+
+const flat = flattenMessages({ sales: { title: "Sales", total: "Total: {amount}" }, version: 2, tags: ["a"] });
+console.log([...flat.keys()].join(" "), flat.get("sales.title")); // sales.title sales.total Sales
+```
+
+## Pitfalls
+
+- Keys must not contain `.` themselves (`{ "a.b": "x" }` and `{ a: { b: "y" } }` collide on `a.b`; the later one wins).
+- Arrays are skipped: write lists as objects (`{ "0": "…" }`) or separate keys.
+
+## Related
+
+- ../llms.i18n.txt — `reference` types keys with `DotPaths`

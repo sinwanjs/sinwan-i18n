@@ -1,0 +1,125 @@
+# sinwan-i18n — i18n
+
+> Source: src/i18n.ts · Import: sinwan-i18n · Types: dist/i18n.d.ts
+
+## Purpose
+
+The reactive translation layer: `createI18n` holds the current locale and the loaded catalogs in Sinwan signals, so `t()` and the formatters re-run wherever they are read (JSX, `computed`, `effect`) when `setLocale` switches the language. `detectLocale` picks the starting locale; `syncDocument` keeps `<html lang dir>` in step.
+
+## API
+
+### `createI18n<L, M>(options: I18nOptions<L, M>): I18n<L, KeysOf<M>>`
+
+`I18nOptions`:
+
+| Option | Meaning |
+| --- | --- |
+| `locales` | Every supported locale (`["en", "fr", "ar"]`). `L` is their union. |
+| `fallback` | Used for keys the current locale lacks, and by `detectLocale` when nothing matches. Must be in `locales` (else `RangeError`). |
+| `initial` | The locale before the first `setLocale` (default `fallback`). Its catalog is **not** loaded until `setLocale` runs. |
+| `rtl` | Locales written right to left (`dir` is `"rtl"` for them). |
+| `intl` | The `Intl` tag per locale (default the locale): `{ ar: "ar-MA-u-nu-latn" }` for Latin digits. |
+| `load` | `(locale) => Promise<catalog>`: usually `async (l) => (await import(`./locales/${l}.json`)).default`. |
+| `reference` | A catalog bundled with the app (usually English). Its dotted paths type `t()`'s keys, and it is the last resort for a missing key. |
+| `onMissing` | `(key, locale)` for a key the current locale's (loaded) catalog lacks, once per key and locale. |
+| `onError` | A malformed message or a missing/unusable value (llms.message.txt), or an invalid date given to `date`/`time`/`dateTime`/`relative` (which then return `""`). |
+
+`I18n<L, K>` (the instance):
+
+- `locales`, `fallback`.
+- `locale: Computed<L>`, `dir: Computed<"ltr" | "rtl">`, `intlLocale: Computed<string>`, `loading: Computed<boolean>` (a catalog is loading).
+- `setLocale(locale): Promise<void>` — loads the locale's catalog (and the fallback's) then switches in one batch; the latest call wins. A load error rejects the promise and keeps the current locale. Each catalog loads once (a failed load is retried next time). `RangeError` for an unknown locale.
+- `isLocale(value): value is L`.
+- `t(key, params?)` — the message in the current locale, else the fallback's, else the reference's, else the key itself, with `params` filled in (ICU subset, llms.message.txt). Before the current locale's catalog is loaded, the fallback and reference are used silently.
+- Formatters in the current `intlLocale` (llms.formatters.txt): `n(value, options?)`, `money(minor, currency, options?)`, `date`, `time`, `dateTime` (`DateInput`, options?), `relative(value, now?)`, `list(items, options?)`.
+
+Types: `Direction` (`"ltr" | "rtl"`), `DotPaths<T>` (every dotted path to a string: `{ cart: { items: "" } }` → `"cart.items"`), `KeysOf<M>` (`DotPaths<M>`, or `string` without a reference), `I18nOptions`, `I18n`.
+
+### `detectLocale(i18n, candidates): L`
+
+The first candidate the app supports, else `fallback`. Each candidate (case-insensitive, every `_` read as `-`) matches by exact tag, then by its language (`fr-FR` → `fr`), then by the first regional locale of that language (`pt` or `pt-PT` → `pt-BR`, `en-US` → `en-GB`). Pass candidates in priority order: the stored choice, the account's language, `navigator.languages`.
+
+### `syncDocument(i18n, target?): CleanupFn`
+
+An effect that writes `lang` and `dir` on the target (default `document.documentElement`) whenever the locale changes. Returns the function that stops it. Without a target and without a `document` (shared code rendered on a server) it does nothing.
+
+## How it works
+
+`current` (locale) and `catalogs` (flattened `Map`s per loaded locale) are signals; `locale`, `dir`, `intlLocale`, `loading` are computeds over them. `t()` and the formatters read them, so a JSX expression, `computed` or effect that calls them depends on the locale. With sinwan-compiler (bun-plugin-sinwan / vite-plugin-sinwan), a `createI18n` instance and functions taken from it (`export const { t } = i18n`) are known reactive imports: `{t("cart.items", { n })}`, `title={t("save")}`, `label={i18n.money(total, "MAD")}` update in place on `setLocale`.
+
+## Examples
+
+```ts
+// any environment (Bun)
+import { createI18n, detectLocale } from "sinwan-i18n";
+
+const en = { hello: "Hello {name}", cart: { items: "{n, plural, one {# item} other {# items}}" } };
+const catalogs: Record<string, unknown> = {
+  en,
+  ar: { hello: "مرحبا {name}", cart: { items: "{n, plural, zero {لا شيء} one {عنصر} two {عنصران} few {# عناصر} many {# عنصرًا} other {# عنصر}}" } },
+};
+const i18n = createI18n({
+  locales: ["en", "fr", "ar"],
+  fallback: "en",
+  rtl: ["ar"],
+  intl: { ar: "ar-MA-u-nu-latn" },
+  load: async (locale) => catalogs[locale] ?? {}, // fr has no catalog yet: its keys fall back to English
+  reference: en, // types the keys: t("cart.itemz") is a type error
+  onMissing: (key, locale) => console.log(`missing ${locale}:${key}`),
+});
+
+await i18n.setLocale(detectLocale(i18n, ["ar_MA", "en-US"])); // ar_MA → ar
+console.log(i18n.locale.value, i18n.dir.value, i18n.t("cart.items", { n: 3 }), i18n.n(1234.5)); // ar rtl 3 عناصر 1.234,5
+await i18n.setLocale("fr");
+console.log(i18n.t("hello", { name: "Ada" })); // missing fr:hello
+// Hello Ada
+```
+
+```tsx
+// browser (happy-dom), compiled by sinwan-compiler
+import { createI18n, syncDocument } from "sinwan-i18n";
+import { mount } from "sinwan/renderer";
+import { nextTick, signal } from "sinwan/reactivity";
+
+const catalogs: Record<string, { cart: { items: string } }> = {
+  en: { cart: { items: "{n, plural, one {# item} other {# items}}" } },
+  fr: { cart: { items: "{n, plural, one {# article} other {# articles}}" } },
+};
+// Usually a module of its own (`src/i18n.ts`): `export const i18n = createI18n(…); export const { t } = i18n;`
+export const i18n = createI18n({ locales: ["en", "fr"], fallback: "en", load: async (l) => catalogs[l], reference: catalogs.en });
+export const { t } = i18n;
+
+const count = signal(1);
+export function Cart() {
+  return <p title={t("cart.items", { n: count.value })}>{t("cart.items", { n: count.value })}</p>;
+}
+
+await i18n.setLocale("en"); // load before the first render
+const root = document.createElement("div");
+mount(Cart, root);
+const stop = syncDocument(i18n);
+await i18n.setLocale("fr");
+count.value = 2;
+await nextTick();
+console.log(root.textContent, document.documentElement.lang); // 2 articles fr
+stop();
+```
+
+## Pitfalls
+
+- **Load before rendering**: until `setLocale` resolves, `t()` shows the fallback/reference text. Call `await i18n.setLocale(detectLocale(...))` before `mount`/`hydrate`, or the page renders in English and then switches.
+- **`setLocale` rejects when a catalog fails to load** (offline): catch it; the locale stays as it was.
+- **Read `t()` where it is shown**: `const label = t("save")` in a component body is a snapshot (the compiler reports SW110 in development). Put the call in JSX or in a `computed`.
+- **The instance must be created by `createI18n` in a module** (imported, or destructured as `export const { t } = i18n`) for the compiler to know it. An instance passed through props or context is a plain object: its calls in JSX are read once.
+- **One instance is one locale**: on a server, a module-level instance is shared by every request, so `setLocale` for one request changes the others. Render each request with the locale set before rendering and no concurrent switch, or use `sinwan-i18n/format` (`formatMessage`, `createFormatters`) with the request's locale.
+- `detectLocale` takes the first regional locale of a language in `locales` order: list the preferred region first (`["pt-BR", "pt-PT"]`).
+- Keys typed by `reference`: a dynamic key (`t(\`status.${s}\`)`) type-checks only when `s` is a union of the real keys; otherwise build the key with a `KeysOf` type.
+
+- Before 1.1.0: `detectLocale` read only the first `_` and never matched a bare language to a regional locale; `syncDocument` threw without a DOM; date formatters threw on an invalid date.
+
+## Related
+
+- format/llms.message.txt — the message syntax `t()` understands
+- format/llms.formatters.txt — `n`, `money`, `date`, `relative`, `list`
+- format/llms.catalog.txt — how catalogs flatten into dotted keys
+- node_modules/sinwan-compiler/agents/llms.reactive-wrap.txt — why `t()` in JSX is reactive

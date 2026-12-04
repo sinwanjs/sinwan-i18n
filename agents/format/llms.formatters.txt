@@ -1,0 +1,56 @@
+# sinwan-i18n — format/formatters
+
+> Source: src/format/formatters.ts · Import: sinwan-i18n/format (also sinwan-i18n) · Types: dist/format/formatters.d.ts
+
+## Purpose
+
+Locale-aware value formatting on cached `Intl` objects: numbers, money kept in minor units, dates, relative times, lists. The instance methods `i18n.n`, `i18n.money`, … call these for the current locale.
+
+## API
+
+### `createFormatters(locale: string): Formatters`
+
+One object per locale (cached). `Formatters`:
+
+- `locale` — the BCP 47 tag.
+- `number(value, options?)` — `Intl.NumberFormat`.
+- `money(minor, currency, options?)` — an amount in minor units (cents, centimes) with the currency's own decimals: `money(123450, "MAD")` is 1,234.50 MAD, `money(1234, "JPY")` ¥1,234, `money(12345, "KWD")` 12.345 KWD. `options` add to `{ style: "currency", currency }`.
+- `date(value, options?)` (default `{ dateStyle: "medium" }`), `time` (`{ timeStyle: "short" }`), `dateTime` (both). Options replace the default (`{ timeZone: "UTC" }` alone gives numeric dates: add `dateStyle`). An invalid date gives `""`.
+- `relative(value, now = Date.now())` — "5 minutes ago", "in 2 days", "yesterday" (`numeric: "auto"`); under 45 seconds the locale's "now". Units: year (365 days), month (30), week, day, hour, minute; a value that rounds to a whole larger unit uses it ("1 hour ago", not "60 minutes ago"; 360 days is "last year"). An invalid date gives `""`.
+- `list(items, options?)` — `Intl.ListFormat` ("a, b, and c").
+
+`DateInput` = `Date | string | number`.
+
+### `toValidDate(value: DateInput): Date | null` — internal
+
+The `Date` of a value, `null` when it is not a valid date (used by the formatters and by the instance to report invalid dates).
+
+## How it works
+
+Each method fetches a cached `Intl` object by locale and options (llms.intl.txt) and formats. `relative` picks the largest unit the distance reaches, rounds, and moves up while the rounded amount makes a whole larger unit (60 minutes, 24 hours, 7 days, a month of weeks, 12 months).
+
+## Examples
+
+```ts
+// any environment (Bun, Node, a server)
+import { createFormatters } from "sinwan-i18n/format";
+
+const en = createFormatters("en-US");
+const now = Date.UTC(2026, 0, 31, 12);
+console.log(en.money(123450, "USD"), en.money(1234, "JPY"), en.number(0.256, { style: "percent" })); // $1,234.50 ¥1,234 26%
+console.log(en.date(now, { dateStyle: "long", timeZone: "UTC" }), "|", en.list(["tea", "coffee", "water"])); // January 31, 2026 | tea, coffee, and water
+console.log(en.relative(now - 5 * 60_000, now), "|", en.relative(now - 86_400_000, now), "|", en.relative(now + 2 * 86_400_000, now)); // 5 minutes ago | yesterday | in 2 days
+console.log(en.relative(now - 59.6 * 60_000, now), "|", en.date("not a date") === ""); // 1 hour ago | true
+```
+
+## Pitfalls
+
+- `date`/`time` use the runtime's time zone unless you pass `timeZone`: a server and a browser can show different days.
+- `money` takes **minor units**: pass `123450` for 1,234.50, not `1234.5`.
+- An invalid date shows as nothing: on the instance, `onError` reports it (`RangeError: Invalid date: …`).
+- Before 1.1.0: an invalid date threw (`RangeError` from `Intl`) and broke the render; `relative` could say "60 minutes ago", "24 hours ago" or "12 months ago".
+
+## Related
+
+- llms.intl.txt — the caches
+- ../llms.i18n.txt — the same methods on the instance, in the current locale
