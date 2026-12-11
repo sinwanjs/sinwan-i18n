@@ -55,6 +55,6 @@
   "devDependencies": {
     "@types/bun": "latest",
     "happy-dom": "^20.14.6",
-    "sinwan-compiler": ">=1.2.0 <2.0.0"
+    "sinwan-compiler": "^2.0.4"
   }
 }
